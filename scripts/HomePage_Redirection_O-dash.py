@@ -1,0 +1,82 @@
+
+from playwright.sync_api import sync_playwright
+import random
+import time
+
+
+def get_temp_email_and_otp():
+
+    with sync_playwright() as p:
+
+        browser = p.firefox.launch(
+            headless=True,
+            slow_mo=1000
+        )
+
+        custom_user_agent = "TenTimes internal Testing/tentimestesting10t112"
+
+        context = browser.new_context(
+            user_agent=custom_user_agent,
+            extra_http_headers={
+                "User-Agent": custom_user_agent
+            }
+        )
+
+        # Step 1: Login using Hash
+        page = context.new_page()
+
+        page.goto(
+            "https://10times.com/registeruser?sender=63085990&hash=BdVO4YaCRIfKZK8w4/CPe9EWpXjZMT3fyHyoH5Q33JE="
+        )
+
+        print("Open Home page and login via Hash successfully!")
+
+        time.sleep(10)
+
+        # Step 2: Open Home page in new tab
+        page2 = context.new_page()
+
+        page2.goto("https://10times.com")
+
+        print("Again Open Home page successfully!")
+
+        page2.wait_for_load_state("domcontentloaded")
+
+        time.sleep(3)
+
+        # Step 3: Locate both options
+        option_locator = page2.locator(
+            'div.mt-8.flex.flex-col.items-center.justify-center.gap-4 > a'
+        )
+
+        # Step 4: Count options
+        count = option_locator.count()
+
+        print("Total options found:", count)
+
+        if count > 0:
+
+            # Step 5: Select random option
+            random_index = random.randrange(count)
+
+            selected_option = option_locator.nth(random_index)
+
+            # Step 6: Extract option details
+            option_name = selected_option.inner_text().strip()
+            option_url = selected_option.get_attribute("href")
+
+            print("Random Option Index:", random_index)
+            print("Random Option Selected:", option_name)
+            print("Option URL:", option_url)
+
+            # Step 7: Click selected option
+            selected_option.click(timeout=30000)
+
+            print("Random option clicked successfully!")
+
+        time.sleep(5)
+        browser.close()
+
+
+if __name__ == "__main__":
+    get_temp_email_and_otp()
