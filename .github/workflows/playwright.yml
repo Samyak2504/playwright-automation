@@ -1,12 +1,12 @@
+
 name: Run Scripts Daily
 
 on:
   schedule:
-    - cron: '0 0 * * *'       # 5:30 AM IST
-    - cron: '30 7 * * *'      # 1:00 PM IST
-    - cron: '30 11 * * *'     # 5:00 PM IST
-    - cron: '30 16 * * *'     # 10:00 PM IST
-
+    - cron: '30 0 * * *'   # 6:00 AM IST
+    - cron: '30 7 * * *'   # 1:00 PM IST
+    - cron: '30 11 * * *'  # 5:00 PM IST
+    - cron: '30 16 * * *'  # 9:30 PM IST
   workflow_dispatch:
 
 concurrency:
@@ -15,171 +15,95 @@ concurrency:
 
 jobs:
   run-scripts:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
 
     steps:
-
-      # ----------------------------------
-      # STEP 1: CHECKOUT REPOSITORY
-      # ----------------------------------
-
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # ----------------------------------
-      # STEP 2: CHECK REQUIRED FILES
-      # ----------------------------------
-
       - name: Check required files
-        shell: bash
         run: |
-          echo "================================"
-          echo "Repository contents"
-          echo "================================"
-
+          echo "Repository contents:"
           ls -la
-
-          if [ ! -f requirements.txt ]; then
-            echo "::error::requirements.txt not found at repository root"
+          test -f requirements.txt || {
+            echo "::error::requirements.txt not found"
             exit 1
-          fi
-
-          if [ ! -d scripts ]; then
+          }
+          test -d scripts || {
             echo "::error::scripts folder not found"
             exit 1
-          fi
-
-          echo "All required files found!"
-
-      # ----------------------------------
-      # STEP 3: SETUP PYTHON
-      # ----------------------------------
+          }
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          cache: 'pip'
+          cache: pip
           cache-dependency-path: requirements.txt
-
-      # ----------------------------------
-      # STEP 4: INSTALL DEPENDENCIES
-      # ----------------------------------
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
 
-          pip install -r requirements.txt
-
-          pip install playwright
-
-          python -m playwright install --with-deps firefox chromium
-
-      # ----------------------------------
-      # STEP 5: RUN ALL PYTHON SCRIPTS
-      # ----------------------------------
-
-      - name: Run all scripts one by one and collect errors
-        shell: bash
+      - name: Run all Python scripts
         env:
           LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL }}
           LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD }}
-
         run: |
-          shopt -s nullglob
-
           mkdir -p logs
-
           failed=0
+          count=0
 
-          files=(scripts/*.py)
+          mapfile -t files < <(
+            find scripts -maxdepth 1 -type f -name "*.py" | sort
+          )
+
+          echo "## Script Execution Results" >> "$GITHUB_STEP_SUMMARY"
 
           if [ ${#files[@]} -eq 0 ]; then
-            echo "::warning::No Python scripts found in scripts/"
-
-            echo "No scripts found" > logs/no-scripts.txt
-
+            echo "No Python scripts found."
             exit 0
           fi
 
-          echo "## Daily Script Results" >> "$GITHUB_STEP_SUMMARY"
-
-          echo "================================"
-          echo "Starting Python automation"
-          echo "Total scripts: ${#files[@]}"
-          echo "================================"
-
           for file in "${files[@]}"; do
-
             name=$(basename "$file")
+            count=$((count + 1))
 
-            echo ""
             echo "================================"
-            echo "Running: $name"
+            echo "Running $count: $name"
             echo "================================"
 
-            echo "::group::Running $name"
-
-            if python "$file" > "logs/$name.log" 2>&1; then
-
+            if timeout 1800 python -u "$file" > "logs/${name}.log" 2>&1; then
               echo "SUCCESS: $name"
-
-              echo "✅ $name - SUCCESS" >> "$GITHUB_STEP_SUMMARY"
-
+              echo "- ✅ $name" >> "$GITHUB_STEP_SUMMARY"
             else
-
-              exit_code=$?
-
-              echo "FAILED: $name (Exit code: $exit_code)"
-
-              echo "$name FAILED (Exit code: $exit_code)" >> logs/failures.txt
-
-              echo "❌ $name - FAILED" >> "$GITHUB_STEP_SUMMARY"
-
+              status=$?
+              echo "FAILED: $name (exit code: $status)"
+              echo "$name (exit code: $status)" >> logs/failures.txt
+              echo "- ❌ $name" >> "$GITHUB_STEP_SUMMARY"
               failed=1
-
             fi
 
-            cat "logs/$name.log"
-
-            echo "::endgroup::"
-
+            cat "logs/${name}.log"
           done
 
-          echo ""
-          echo "================================"
-          echo "AUTOMATION SUMMARY"
-          echo "================================"
+          echo "Total scripts: $count"
+          echo "Failed scripts: $(test -f logs/failures.txt && wc -l < logs/failures.txt || echo 0)"
 
           if [ "$failed" -eq 1 ]; then
-
-            echo "Some scripts failed!"
-
-            echo "::error::Some Python scripts failed. Check logs."
-
-            cat logs/failures.txt
-
+            echo "::error::Some scripts failed. Check logs artifact."
             exit 1
-
-          else
-
-            echo "All scripts completed successfully!"
-
-            echo "✅ All scripts completed successfully!" >> "$GITHUB_STEP_SUMMARY"
-
           fi
 
-      # ----------------------------------
-      # STEP 6: UPLOAD LOGS
-      # ----------------------------------
-
-      - name: Upload logs as artifact
+      - name: Upload execution logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: script-logs-${{ github.run_id }}
+          name: playwright-logs-${{ github.run_id }}
           path: logs/
           retention-days: 14
-          if-no-files-found: ignore
+          if-no-files-found: warn
