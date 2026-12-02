@@ -190,7 +190,7 @@ def run_batch(p, batch_no, groups):
     launch_args = {"headless": HEADLESS, "slow_mo": 300}
     if proxy:
         launch_args["proxy"] = proxy
-    browser = p.firefox.launch(**launch_args)
+    browser = p.chromium.launch(**launch_args)
     page = browser.new_page()
     print(f" Current IP: {current_ip(page)}")
 

@@ -7,7 +7,7 @@ def get_temp_email_and_otp():
 
     with sync_playwright() as p:
 
-        browser = p.firefox.launch(
+        browser = p.chromium.launch(
             headless=False,
             slow_mo=1000
         )

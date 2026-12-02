@@ -3,7 +3,7 @@ import time
 
 def run_mobile():
     with sync_playwright() as p:
-        browser = p.firefox.launch(headless=True, slow_mo=800)
+        browser = p.chromium.launch(headless=True, slow_mo=800)
         custom_user_agent = "TenTimes internal Testing/tentimestesting10t112"
         context = browser.new_context(
             user_agent=custom_user_agent,

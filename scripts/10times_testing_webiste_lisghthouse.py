@@ -139,7 +139,7 @@ def run_weekly_report():
 
     summary = []
     with sync_playwright() as p:
-        browser = p.firefox.launch(headless=HEADLESS, slow_mo=300)
+        browser = p.chromium.launch(headless=HEADLESS, slow_mo=300)
         page = browser.new_page()
 
         for group, urls in PAGE_GROUPS.items():

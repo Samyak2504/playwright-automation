@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright, TimeoutError
 def get_temp_email_and_otp():
     with sync_playwright() as p:
         # ✅ Launch browser
-        browser = p.firefox.launch(headless=True, slow_mo=500)
+        browser = p.chromium.launch(headless=True, slow_mo=500)
 
         # ✅ Define custom user-agent
         custom_user_agent = "TenTimes internal Testing/tentimestesting10t112"
