@@ -22,10 +22,16 @@ def get_temp_email_and_otp():
         time.sleep(2)
 
         # Click the Explore link and redirect to the events listing page.
-        page2.locator('a.bg-brand-600[href="/events"]').click()
+        page2.locator('svg[class="lucide lucide-compass h-[22px] w-[22px]"]').click()
+
+        page2.wait_for_timeout(10000)
+
+        # Print URL only after data is loaded
+        print("Current URL:", page2.url)
         print("Clicked Explore and redirected to the events listing page.")
 
-        time.sleep(10)
+
+        time.sleep(5)
 
         browser.close()
 
