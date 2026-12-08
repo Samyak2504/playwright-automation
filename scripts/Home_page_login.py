@@ -4,7 +4,7 @@ import time
 
 EMAIL = "Samyak@10times.com"
 PASSWORD = "Samyak@2512"   # type the real password here locally – never save it in a sheet or repo
-PAGE_WAIT = 5           # seconds to wait after every page opens, before any action
+PAGE_WAIT = 6           # seconds to wait after every page opens, before any action
 
 
 def wait_page(page, name):
@@ -57,6 +57,8 @@ def get_temp_email_and_otp():
         page2 = context.new_page()
         page2.goto("https://10times.com", wait_until="domcontentloaded")
         wait_page(page2, "Home page")
+
+        page2.wait_for_timeout(10000)
 
         page2.locator("//a[normalize-space()='Login']").click()
         wait_page(page2, "Server login page")
