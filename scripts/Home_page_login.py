@@ -16,7 +16,7 @@ def wait_page(page, name):
 
 def get_temp_email_and_otp():
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, slow_mo=1000)
+        browser = p.chromium.launch(channel="chrome", headless=True, slow_mo=1000)   # real Google Chrome
         custom_user_agent = "TenTimes internal Testing/tentimestesting10t112"
         context = browser.new_context(
             user_agent=custom_user_agent,
@@ -64,8 +64,14 @@ def get_temp_email_and_otp():
         # ---- Continue with Google ----
         google_btn = page2.locator("//button[normalize-space()='Continue with Google']")
         google_btn.wait_for(state="visible")
+        # Print every page this tab goes to, and any new tab, so we can see where login stops
+        page2.on("framenavigated", lambda f: print(f"   -> {f.url}") if f == page2.main_frame else None)
+        context.on("page", lambda new_tab: print(f"   New tab opened: {new_tab.url}"))
+        time.sleep(PAGE_WAIT)
+
         google_btn.click()
         print(" Clicked 'Continue with Google' - waiting for redirect to Home page")
+        time.sleep(PAGE_WAIT)
 
         # The login takes some seconds and then lands on the Home page by itself.
         # Click only once and wait (up to 60 sec) until the URL no longer has /login.
