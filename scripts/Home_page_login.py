@@ -1,6 +1,18 @@
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 import re
 import time
+
+EMAIL = "Samyak@10times.com"
+PASSWORD = "Samyak@2512"   # type the real password here locally – never save it in a sheet or repo
+PAGE_WAIT = 5           # seconds to wait after every page opens, before any action
+
+
+def wait_page(page, name):
+    """Wait for the page to load, then wait PAGE_WAIT seconds before doing anything."""
+    page.wait_for_load_state("domcontentloaded")
+    time.sleep(PAGE_WAIT)
+    print(f" {name} opened - waited {PAGE_WAIT} sec")
+
 
 def get_temp_email_and_otp():
     with sync_playwright() as p:
@@ -11,48 +23,84 @@ def get_temp_email_and_otp():
             extra_http_headers={"User-Agent": custom_user_agent}
         )
 
+        # ---- Gmail login ----
         page = context.new_page()
-        page.goto("https://accounts.google.com/v3/signin/identifier?continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F&dsh=S19276807%3A1760080489828412&emr=1&followup=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F&ifkv=AfYwgwXM93X1KSMmQbIViupG4RT0-W7pozpYpvQXeQ6ge904nOmlBue32q4ctptZlWj86AOXcIdwSQ&osid=1&passive=1209600&service=mail&flowName=GlifWebSignIn&flowEntry=ServiceLogin")
-        time.sleep(5)
+        page.goto("https://accounts.google.com/v3/signin/identifier?continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F&service=mail&flowName=GlifWebSignIn&flowEntry=ServiceLogin")
+        wait_page(page, "Google sign-in page")
 
-        # Wait and fill email/phone field
         email_input = page.locator('//input[@id="identifierId"]')
-        email_input.wait_for(timeout=5000)
-        email_input.fill("Samyak@10times.com")
+        email_input.wait_for(timeout=15000)
+        email_input.fill(EMAIL)
         print(" Email field filled successfully!")
 
-        page.locator(".VfPpkd-vQzf8d", has_text="Next").click()
-        time.sleep(5)
+        page.locator("#identifierNext").click()
+        wait_page(page, "Password page")
 
-        page.locator("//input[@aria-label='Enter your password']").fill("Samyak@2512")
-        page.locator(".VfPpkd-vQzf8d", has_text="Next").click()
+        password_input = page.locator("input[type='password']").first
+        password_input.wait_for(state="visible", timeout=15000)
+        password_input.fill(PASSWORD)
+        page.locator("#passwordNext").click()
         print(" Password field filled successfully!")
-        time.sleep(5)
 
+        try:
+            page.wait_for_url(re.compile(r"mail\.google\.com"), timeout=30000)
+        except PlaywrightTimeoutError:
+            page.screenshot(path="gmail_login_failed.png")
+            raise Exception(
+                f"Gmail login did not finish. Still on: {page.url}\n"
+                "Google may be asking for 2-step verification. See gmail_login_failed.png"
+            )
+        wait_page(page, "Gmail")
+        print(" Gmail login successful!")
+
+        # ---- 10times Home page ----
         page2 = context.new_page()
-        page2.goto("https://10times.com")
-        print(" Open Home page successfully!")
+        page2.goto("https://10times.com", wait_until="domcontentloaded")
+        wait_page(page2, "Home page")
 
         page2.locator("//a[normalize-space()='Login']").click()
-        print(" Go to the server login page")
+        wait_page(page2, "Server login page")
 
-        page2.locator("//button[normalize-space()='Continue with Google']").click()
-        print(" Login successfully!")
-        time.sleep(5)
+        # ---- Continue with Google ----
+        google_btn = page2.locator("//button[normalize-space()='Continue with Google']")
+        google_btn.wait_for(state="visible")
+        google_btn.click()
+        print(" Clicked 'Continue with Google' - waiting for redirect to Home page")
+
+        # The login takes some seconds and then lands on the Home page by itself.
+        # Click only once and wait (up to 60 sec) until the URL no longer has /login.
+        try:
+            page2.wait_for_url(
+                lambda url: "10times.com" in url and "/login" not in url and "accounts.google" not in url,
+                timeout=60000,
+                wait_until="commit",
+            )
+        except PlaywrightTimeoutError:
+            page2.screenshot(path="10times_login_failed.png", full_page=True)
+            raise Exception(
+                f"Still on: {page2.url} after 60 sec\n"
+                "Google login did not redirect to the Home page. See 10times_login_failed.png"
+            )
+        wait_page(page2, f"Home page after login ({page2.url})")
 
         me_btn = page2.locator('header button[aria-haspopup="menu"]:has-text("Me")')
+        try:
+            me_btn.wait_for(state="visible", timeout=30000)
+        except PlaywrightTimeoutError:
+            page2.screenshot(path="10times_login_failed.png", full_page=True)
+            raise Exception(f"On {page2.url} but the 'Me' menu is not shown. See 10times_login_failed.png")
+        print(" Login successfully!")
+
+        # ---- Logout ----
         me_btn.click()
         print(" 'Me' menu opened")
 
-        # ---- Logout ----
         page2.get_by_role("button", name="Logout").click()
+        wait_page(page2, "Page after logout")
         print(" Logout successfully!")
 
-
-
-        time.sleep(5)
-
         browser.close()
+
 
 if __name__ == "__main__":
     get_temp_email_and_otp()

@@ -1,6 +1,6 @@
-
 from playwright.sync_api import sync_playwright
 import random
+
 
 def get_temp_email_and_otp():
 
@@ -40,7 +40,76 @@ def get_temp_email_and_otp():
             wait_until="domcontentloaded"
         )
 
+        page2.locator("details.tc-fgroup").first.wait_for(state="visible")
+
         print("Event listing page opened successfully!")
+
+        # ----------------------------------
+        # OPEN A FILTER BY ITS NAME
+        # (not by chevron number - the numbers change after a filter is applied)
+        # ----------------------------------
+
+        def open_filter(filter_name):
+
+            filter_group = page2.locator(
+                "details.tc-fgroup"
+            ).filter(
+                has=page2.locator(":scope > summary").get_by_text(filter_name, exact=True)
+            ).first
+
+            if filter_group.get_attribute("open") is None:
+                filter_group.locator(":scope > summary").click()
+
+            print(f"{filter_name} dropdown opened!")
+
+            return filter_group
+
+        # ----------------------------------
+        # PICK A RANDOM VISIBLE OPTION AND CLICK IT
+        # ----------------------------------
+
+        def select_random_option(action, filter_name, excluded_name):
+
+            filter_group = open_filter(filter_name)
+
+            # Only the options inside this filter
+            options = filter_group.locator(
+                f"a.tc-frow[data-ga-action='{action}']"
+            )
+
+            options.first.wait_for(state="visible")
+
+            available = []
+
+            for i in range(options.count()):
+
+                option = options.nth(i)
+
+                if not option.is_visible():
+                    continue
+
+                name = option.get_attribute("data-ga-label")
+
+                if name and name != excluded_name:
+                    available.append(option)
+
+            if not available:
+                raise Exception(f"No {filter_name} options found!")
+
+            selected = random.choice(available)
+            selected_name = selected.get_attribute("data-ga-label")
+
+            print(f"Selected {filter_name}:", selected_name)
+
+            # The click loads a new page (e.g. /dubai-ae), so wait for it
+            with page2.expect_navigation(wait_until="domcontentloaded", timeout=30000):
+                selected.click()
+
+            page2.locator("details.tc-fgroup").first.wait_for(state="visible")
+
+            print(f"{filter_name} selected successfully!")
+
+            return selected_name
 
         # ==================================
         # 1. RANDOM LOCATION SELECTION
@@ -48,50 +117,9 @@ def get_temp_email_and_otp():
 
         print("\nOpening Location filter...")
 
-        page2.locator(
-            "(//*[name()='svg' and contains(@class,'lucide-chevron-down')])[6]"
-        ).click()
-
-        location_options = page2.locator(
-            "a.tc-frow[data-ga-action='Location']"
+        random_location = select_random_option(
+            "Location", "Location", "All Locations"
         )
-
-        location_options.first.wait_for(state="visible")
-
-        available_locations = []
-
-        for i in range(location_options.count()):
-
-            option = location_options.nth(i)
-
-            name = option.locator(
-                "span[data-gt]"
-            ).inner_text().strip()
-
-            if name and name != "All Locations":
-                available_locations.append(name)
-
-        if not available_locations:
-            print("No locations found!")
-            browser.close()
-            return
-
-        random_location = random.choice(available_locations)
-
-        print("Selected Location:", random_location)
-
-        # Click random location
-        page2.locator(
-            "a.tc-frow[data-ga-action='Location']"
-        ).filter(
-            has=page2.locator(
-                "span[data-gt]"
-            )
-        ).filter(
-            has_text=random_location
-        ).first.click()
-
-        print("Location selected successfully!")
 
         page2.wait_for_timeout(3000)
 
@@ -101,50 +129,9 @@ def get_temp_email_and_otp():
 
         print("\nOpening Category filter...")
 
-        page2.locator(
-            "(//*[name()='svg' and contains(@class,'lucide-chevron-down')])[7]"
-        ).click()
-
-        category_options = page2.locator(
-            "a.tc-frow[data-ga-action='Category']"
+        random_category = select_random_option(
+            "Category", "Category", "All Categories"
         )
-
-        category_options.first.wait_for(state="visible")
-
-        available_categories = []
-
-        for i in range(category_options.count()):
-
-            option = category_options.nth(i)
-
-            name = option.locator(
-                "span[data-gt]"
-            ).inner_text().strip()
-
-            if name and name != "All Categories":
-                available_categories.append(name)
-
-        if not available_categories:
-            print("No categories found!")
-            browser.close()
-            return
-
-        random_category = random.choice(available_categories)
-
-        print("Selected Category:", random_category)
-
-        # Click random category
-        page2.locator(
-            "a.tc-frow[data-ga-action='Category']"
-        ).filter(
-            has=page2.locator(
-                "span[data-gt]"
-            )
-        ).filter(
-            has_text=random_category
-        ).first.click()
-
-        print("Category selected successfully!")
 
         page2.wait_for_timeout(5000)
 
@@ -155,6 +142,7 @@ def get_temp_email_and_otp():
         print("\n========== FILTER RESULT ==========")
         print("Random Location :", random_location)
         print("Random Category :", random_category)
+        print("Final URL       :", page2.url)
         print("===================================")
 
         browser.close()
