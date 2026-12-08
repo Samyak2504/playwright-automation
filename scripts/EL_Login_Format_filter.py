@@ -26,7 +26,7 @@ def get_temp_email_and_otp():
         time.sleep(3)
 
         #  Select a Format via format filter
-        page2.locator("//span[text()='Trade Shows']").click()
+        page2.locator("(//span[text()='Trade Shows'])[1]").click()
         print(" Select a Format via format filter")
         time.sleep(10)
 
