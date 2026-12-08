@@ -202,7 +202,20 @@ def get_temp_email_and_otp():
         page.wait_for_timeout(5000)
 
         # ----------------------------------
-        # STEP 2: FORMAT
+
+        # STEP 2: CATEGORY
+        # ----------------------------------
+
+        random_category = select_random_filter(
+            action="Category",
+            filter_name="Category",
+            excluded_name="All Categories"
+        )
+
+        print("\nWaiting 5 seconds after Category...")
+        page.wait_for_timeout(5000)
+
+        # STEP 3: FORMAT
         # ----------------------------------
 
         random_format = select_random_filter(
@@ -215,27 +228,14 @@ def get_temp_email_and_otp():
         page.wait_for_timeout(5000)
 
         # ----------------------------------
-        # STEP 3: CATEGORY
-        # ----------------------------------
-
-        random_category = select_random_filter(
-            action="Category",
-            filter_name="Category",
-            excluded_name="All Categories"
-        )
-
-        print("\nWaiting 5 seconds after Category...")
-        page.wait_for_timeout(5000)
-
-        # ----------------------------------
         # FINAL RESULT
         # ----------------------------------
 
         print("\n========== FILTER SUMMARY ==========")
 
         print(f"Location : {random_location}")
-        print(f"Format   : {random_format}")
-        print(f"Category : {random_category}")
+        print(f"Category   : {random_category}")
+        print(f"Format : {random_format}")
 
         print("====================================")
 
