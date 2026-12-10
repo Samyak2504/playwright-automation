@@ -77,14 +77,19 @@ jobs:
             echo "Running $count: $name"
             echo "================================"
 
+            start=$(date +%s)
             if timeout 1800 python -u "$file" > "logs/${name}.log" 2>&1; then
+              status=0
               echo "SUCCESS: $name"
               echo "- ✅ $name" >> "$GITHUB_STEP_SUMMARY"
+              printf '%s\tPASS\t0\t%s\n' "$name" "$(( $(date +%s) - start ))" >> logs/results.tsv
             else
               status=$?
               echo "FAILED: $name (exit code: $status)"
               echo "$name (exit code: $status)" >> logs/failures.txt
               echo "- ❌ $name" >> "$GITHUB_STEP_SUMMARY"
+              result=FAIL; [ "$status" -eq 124 ] && result=TIMEOUT
+              printf '%s\t%s\t%s\t%s\n' "$name" "$result" "$status" "$(( $(date +%s) - start ))" >> logs/results.tsv
               failed=1
             fi
 
@@ -98,6 +103,22 @@ jobs:
             echo "::error::Some scripts failed. Check logs artifact."
             exit 1
           fi
+
+      - name: Update Google Sheet
+        if: always()
+        continue-on-error: true
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          SHEET_ID: 1jrKgCTGUg2x-V0XronJTCf9B8_ox2yQITsTtF36gN2U
+          SHEET_TAB: Website-Automation code
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$GOOGLE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::warning::GOOGLE_SERVICE_ACCOUNT_JSON secret not set - skipping sheet update"
+            exit 0
+          fi
+          python -m pip install --quiet gspread google-auth
+          python .github/scripts/update_sheet.py
 
       - name: Upload execution logs
         if: always()
