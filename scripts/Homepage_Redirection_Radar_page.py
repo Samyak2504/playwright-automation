@@ -22,7 +22,7 @@ def get_temp_email_and_otp():
         time.sleep(2)
 
         # Click the "See what Radar finds" button and the page redirect to the radar page.
-        page2.locator('a[href="/radar?add=1"]').click()
+        page2.locator("a:has(span[data-t='home.hero.explore'])").click()
         print("Clicked See what Radar finds button and the page redirect to the radar page.")
 
         time.sleep(10)
